@@ -1,0 +1,64 @@
+name: Publicar e verificar edição auditada
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar.yml']
+concurrency:
+  group: publicacao-radar
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Recuperar exclusivamente a edição aprovada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{html_url,build_type,source}'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15314928035/zip" > edicao.zip
+          echo '105eb99ac237cd7aa47169fb284ffba81c97c8bbfeff6eeeb740b66c132f7cde  edicao.zip' | sha256sum --check
+          unzip -q edicao.zip -d site
+          (cd site && sha256sum *.html busca.js) > aprovado.sha256
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Comparar todas as páginas e a busca no endereço público
+        env:
+          PUBLIC_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, time
+          from urllib.request import Request, urlopen
+          from urllib.error import URLError
+          from pathlib import Path
+          base = os.environ["PUBLIC_URL"].rstrip("/") + "/"
+          assert base == "https://fabriziomellernovo.github.io/Radar-Cascavel/"
+          for tentativa in range(12):
+              try:
+                  for linha in Path("aprovado.sha256").read_text().splitlines():
+                      digest, nome = linha.split()
+                      url = base + ("" if nome == "index.html" else nome)
+                      req = Request(url, headers={"Cache-Control":"no-cache"})
+                      with urlopen(req, timeout=30) as resp:
+                          assert resp.status == 200 and resp.geturl() == url
+                          if hashlib.sha256(resp.read()).hexdigest() != digest:
+                              raise ValueError("Conteúdo divergente: " + nome)
+                  print("Edição pública conferida:", base, flush=True)
+                  break
+              except (URLError, ValueError, AssertionError) as erro:
+                  if tentativa == 11:
+                      raise
+                  print("Aguardando propagação:", erro, flush=True)
+                  time.sleep(15)
+          PY
