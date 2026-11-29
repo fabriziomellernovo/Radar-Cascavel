@@ -33,11 +33,12 @@ def conferir(resultados, votos):
             divergencias.append({"resultado": rid, "motivo": "total inválido"})
         elif rid in contagens:
             contagem = contagens[rid]
-            if contagem.keys() - CAMPOS.keys():
+            if contagem.keys() - CAMPOS.keys() - {"nao votou"}:
                 divergencias.append({"resultado": rid, "motivo": "categoria nominal requer conferência"})
             elif any(contagem[k] != n for k, n in totais.items()):
                 divergencias.append({"resultado": rid, "motivo": "total e lista nominal divergem"})
     return {"resultados": len(resultados), "registros_nominais": len(votos),
+            "registros_nao_votou": sum(c["nao votou"] for c in contagens.values()),
             "com_lista_nominal": len(contagens), "sem_lista_nominal": len(resultados) - len(contagens),
             "divergencias": divergencias}
 
