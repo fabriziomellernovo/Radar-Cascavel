@@ -1,0 +1,37 @@
+name: Validar matérias, autorias e votações
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/producao.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: radar-cascavel
+  cancel-in-progress: false
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recuperar as bases oficiais de referência
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 45956246474 --name coleta-escopo
+          gh run download 46047550175 --name presencas-45956246474-final --dir presencas
+          cp presencas/staging/*.json staging/
+          python scripts/presencas.py --base 45956246474 --corte 2026-11-27 --limite 0
+          jq -e '.cobertura_integral_de_consulta and .pendentes == 0' cobertura.json
+      - name: Validar produção legislativa
+        run: python scripts/validar_producao.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validacao-legislativa
+          path: |
+            cobertura.json
+            validacao-producao.json
+            staging/*.json
