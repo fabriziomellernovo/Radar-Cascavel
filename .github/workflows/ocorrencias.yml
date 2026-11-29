@@ -28,3 +28,12 @@ jobs:
           name: ocorrencias-auditadas
           path: ocorrencias.json
           if-no-files-found: error
+      - name: Conferir autoria parlamentar pelo tipo oficial
+        run: python scripts/autoria.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autoria-parlamentar
+          path: |
+            autoria.json
+            staging/tipos_autor.json
+          if-no-files-found: error
