@@ -14,7 +14,7 @@ jobs:
   conferir:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -36,4 +36,11 @@ jobs:
           path: |
             autoria.json
             staging/tipos_autor.json
+          if-no-files-found: error
+      - name: Conferir menções a ruas e bairros e pedidos com ementas iguais
+        run: python scripts/territorio.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: indice-territorial
+          path: territorio.json
           if-no-files-found: error
