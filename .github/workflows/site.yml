@@ -1,0 +1,35 @@
+name: Preparar edição integral do Radar
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Conferir ocorrências das sessões auditadas']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  montar:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 46265013144 && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recuperar artefatos do lote auditado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run download 45956246474 -n coleta-escopo -D referencia
+          cp referencia/scope-report.json .
+          gh run download 46252747549 -n validacao-legislativa
+          gh run download 46269422878 -n conferencia-votacoes
+          gh run download 46265013144 -n autoria-parlamentar
+          gh run download 46265013144 -n ocorrencias-auditadas
+          gh run download 46265013144 -n indice-territorial
+      - name: Conciliar todas as bases e gerar o site
+        run: python scripts/gerar_site.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-candidato
+          path: site-candidato/
+          if-no-files-found: error
